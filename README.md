@@ -20,7 +20,7 @@ A cut for small labels. Its capitals echo the arched shoulders of the original M
 
 ![Display and text cuts compared at small sizes in layered ink and monochrome](mara-voss-distressed-text/MaraVossDistressedText-specimen.png)
 
-[View the capital alphabet and compare the M and V with v0.91](mara-voss-distressed-text/MaraVossDistressedText-capitals.png).
+[View the capital alphabet](mara-voss-distressed-text/MaraVossDistressedText-capitals.png) · [Compare the M and V outlines with v0.92](mara-voss-distressed-text/MaraVossDistressedText-MV-v0.93.png)
 
 To rebuild a font, install the dependencies with `python -m pip install fonttools brotli pillow`, then run the command for its family.
 
@@ -32,7 +32,7 @@ To rebuild a font, install the dependencies with `python -m pip install fonttool
 
 ## Versions and build downloads
 
-Each family has its own `VERSION` file and Git tags of the form `<family>-v<version>`. Mara Voss and Mara Voss Distressed use `0.90`. Mara Voss Distressed Text uses `0.92`.
+Each family has its own `VERSION` file and Git tags of the form `<family>-v<version>`. Mara Voss and Mara Voss Distressed use `0.90`. Mara Voss Distressed Text uses `0.93`.
 
 For application builds, download the tagged WOFF2 or TTF at build time and serve it with the application. Once the tags are published on GitHub, this URL pattern serves the checked-in binary directly:
 
