@@ -87,7 +87,7 @@ class Contours(BasePen):
 
 def build(text_cut=False):
     from impression import BANDS, impression, trace, source, text_wear
-    from text_capitals import CAPITALS
+    from text_capitals import CAPITALS, refine_title_capital
     from fontTools.colorLib.builder import buildCOLR, buildCPAL
     from fontTools.ttLib.tables.otTables import PaintFormat
     family_name = "Mara Voss Distressed Text" if text_cut else "Mara Voss Distressed"
@@ -151,6 +151,8 @@ def build(text_cut=False):
             elif c in capitals:
                 for i,(x,y) in enumerate(g.coordinates):
                     g.coordinates[i] = (round(19 + (x-19)*width), y)
+            elif text_cut and c in ("M", "V"):
+                refine_title_capital(c, g)
             glyphs[key]=g
             metrics[key]=(advance,min(g.coordinates)[0] if g.numberOfContours else 0)
         damage_image = wear if sampled_edge else im

@@ -1,7 +1,29 @@
 """Text-cut capitals on the original cap-height grid, with advances in font units.
 
-Contours run from cap to baseline. M and V come directly from the title artwork.
+Contours run from cap to baseline. M and V use adjusted tracings of the title artwork.
 """
+
+from fontTools.varLib.models import piecewiseLinearMap
+
+
+# Source and target x coordinates across the three vertical strokes, in font units.
+# Pull each edge towards its stem center while keeping the outer flourishes in place.
+M_STEM_X = {120: 120, 205: 220, 372: 357, 538: 553, 706: 691,
+            868: 883, 1027: 1012, 1110: 1110}
+
+
+def refine_title_capital(letter, glyph):
+    """Apply the same outline adjustment to the fallback and every ink layer."""
+    for i, (x, y) in enumerate(glyph.coordinates):
+        if letter == "V":
+            # Keep the bottom tip at y=1 and bring the top from 632 to 724.
+            glyph.coordinates[i] = (x, round(1 + (y - 1) * 723 / 631))
+        else:
+            # Taper the thinning into the feet and the junctions below the arches.
+            blend = max(0, min(1, (y - 130) / 130, (685 - y) / 135))
+            stem_x = piecewiseLinearMap(x, M_STEM_X)
+            glyph.coordinates[i] = (round(x + blend * (stem_x - x)), y)
+
 
 CAPITALS = {
     # The left stroke of A bows into the apex. A low cross-stroke leaves
