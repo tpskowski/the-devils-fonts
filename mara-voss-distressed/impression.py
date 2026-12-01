@@ -98,6 +98,33 @@ def impression(name,paths,small):
     return ImageChops.multiply(interior, ImageChops.invert(grain)),scale
 
 
+def text_wear(image, threshold, scale):
+    """Keep up to three substantial interior chips in the monochrome text cut."""
+    pixels = image.load()
+    pending = {(x, y) for y in range(image.height) for x in range(image.width)
+               if pixels[x, y] >= threshold}
+    chips = []
+    while pending:
+        chip = [pending.pop()]
+        for x, y in chip:
+            for neighbor in ((x-1, y), (x+1, y), (x, y-1), (x, y+1)):
+                if neighbor in pending:
+                    pending.remove(neighbor)
+                    chip.append(neighbor)
+        # Measure in font units squared because sampled and drawn glyphs
+        # have different source resolutions.
+        if len(chip) * scale**2 >= 200:
+            chips.append(chip)
+
+    # Preserve the gray ramp around each retained chip for trace().
+    result = image.point(lambda v: v if v < threshold else 0)
+    kept = result.load()
+    for chip in sorted(chips, key=lambda c: (-len(c), min(c)))[:3]:
+        for x, y in chip:
+            kept[x, y] = pixels[x, y]
+    return result
+
+
 def simplify(points):
     if len(points)<=2:
         return points

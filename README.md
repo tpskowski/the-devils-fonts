@@ -14,11 +14,23 @@ A textured display face best at larger sizes. Download the [TTF](mara-voss-distr
 
 ![Mara Voss Distressed specimen showing the alphabet, numerals, and accented letters](mara-voss-distressed/MaraVossDistressed-specimen.png)
 
-To rebuild the fonts from source, run `python -m pip install fonttools brotli pillow`, then `python mara-voss/build.py` or `python mara-voss-distressed/build.py`.
+## Mara Voss Distressed Text
+
+A cut for small labels. Its taller small caps keep the display face’s character widths and ink texture. The monochrome outlines retain a few larger chips in each letter. [Desktop TTF](mara-voss-distressed-text/MaraVossDistressedText-Regular.ttf) · [Web WOFF2](mara-voss-distressed-text/MaraVossDistressedText-Regular.woff2)
+
+![Display and text cuts compared at small sizes in layered ink and monochrome](mara-voss-distressed-text/MaraVossDistressedText-specimen.png)
+
+To rebuild a font, install the dependencies with `python -m pip install fonttools brotli pillow`, then run the command for its family.
+
+| Family | Build command |
+| --- | --- |
+| Mara Voss | `python mara-voss/build.py` |
+| Mara Voss Distressed | `python mara-voss-distressed/build.py` |
+| Mara Voss Distressed Text | `python mara-voss-distressed/build.py --text` |
 
 ## Versions and build downloads
 
-Each family has its own `VERSION` file and Git tags of the form `<family>-v<version>`. Both families currently use `0.90`, matching their embedded font versions.
+Each family has its own `VERSION` file and Git tags of the form `<family>-v<version>`. All three families currently use `0.90`, matching their embedded font versions.
 
 For application builds, download the tagged WOFF2 or TTF at build time and serve it with the application. Once the tags are published on GitHub, this URL pattern serves the checked-in binary directly:
 

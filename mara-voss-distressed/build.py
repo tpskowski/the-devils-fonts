@@ -4,12 +4,13 @@ from math import ceil, hypot
 from random import Random
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.basePen import BasePen
+from fontTools.pens.reverseContourPen import ReverseContourPen
+from fontTools.pens.transformPen import TransformPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.svgLib.path import parse_path
 from fontTools import agl
 
 OUT = Path(__file__).resolve().parent
-VERSION = (OUT / "VERSION").read_text(encoding="ascii").strip()
 # Contours on a cap-height grid. Coordinates run from cap to baseline.
 FORMS = {
 "A":"M0 99 Q9 89 17 69 L36 23 Q39 15 29 14 L29 11 Q48 10 62 3 Q58 14 64 29 L84 78 Q88 88 99 80 L100 83 Q91 93 62 102 Q71 92 65 80 L59 63 29 69 24 84 Q22 90 32 90 L31 93Z M34 56 55 52 45 26Z",
@@ -84,10 +85,15 @@ class Contours(BasePen):
         pass
 
 
-def build():
-    from impression import BANDS, impression, trace, source
+def build(text_cut=False):
+    from impression import BANDS, impression, trace, source, text_wear
     from fontTools.colorLib.builder import buildCOLR, buildCPAL
     from fontTools.ttLib.tables.otTables import PaintFormat
+    family_name = "Mara Voss Distressed Text" if text_cut else "Mara Voss Distressed"
+    output = OUT.with_name("mara-voss-distressed-text") if text_cut else OUT
+    version = (output / "VERSION").read_text(encoding="ascii").strip()
+    ps_name = family_name.replace(" ", "") + "-Regular"
+    small_cap_stretch = 1.16 if text_cut else 1.0
     paints = {}
     fb = FontBuilder(1000,isTTF=True)
     space = TTGlyphPen(None).glyph()
@@ -120,35 +126,32 @@ def build():
             inside=closed.point(lambda v: 255 if v>=148 else 0)
             inside=inside.filter(ImageFilter.MinFilter(5 if c == "M" else 9))
             wear=ImageChops.multiply(inside,ImageChops.invert(im))
-        def add_layer(key, level):
-            if not sampled_edge:
-                from fontTools.pens.transformPen import TransformPen
-                from fontTools.pens.reverseContourPen import ReverseContourPen
+        def add_layer(key, level, damage_image):
+            pen=TTGlyphPen(None)
+            if sampled_edge:
+                edge.draw(pen,None)
+            else:
                 left=min(x for ring in outlines.paths for x,y in ring)
-                pen=TTGlyphPen(None)
                 transform=(scale,0,0,-scale,19+(3-left)*scale,baseline+(top-3)*scale)
                 parse_path(path, TransformPen(pen,transform))
-                damage=trace(im,256-level,scale,baseline)
-                damage.draw(ReverseContourPen(pen),None)
-                g=pen.glyph()
-            else:
-                from fontTools.pens.reverseContourPen import ReverseContourPen
-                pen=TTGlyphPen(None)
-                edge.draw(pen,None)
-                trace(wear,256-level,scale,baseline).draw(ReverseContourPen(pen),None)
-                g=pen.glyph()
+            damage=trace(damage_image,256-level,scale,baseline)
+            damage.draw(ReverseContourPen(pen),None)
+            g=pen.glyph()
             if small and g.numberOfContours:
                 for i,(x,y) in enumerate(g.coordinates):
-                    g.coordinates[i] = (round(x*width)+bearing,y)
+                    g.coordinates[i] = (round(x*width)+bearing,round(y*small_cap_stretch))
             glyphs[key]=g
             metrics[key]=(advance,min(g.coordinates)[0] if g.numberOfContours else 0)
-        add_layer(name,204)
+        damage_image = wear if sampled_edge else im
+        fallback_level = 204
+        fallback_damage = text_wear(damage_image, 256-fallback_level, scale) if text_cut else damage_image
+        add_layer(name, fallback_level, fallback_damage)
         if len(c)==1:cmap[ord(c)]=name
         previous=0.
         layers=[]
         for i,(level,density) in enumerate(BANDS):
             key=f"{name}.ink{i}"
-            add_layer(key,level)
+            add_layer(key,level,damage_image)
             layers.append({"Format":PaintFormat.PaintGlyph,"Glyph":key,"Paint":{
                 "Format":PaintFormat.PaintSolid,"PaletteIndex":65535,"Alpha":(density-previous)/(1-previous)}})
             previous=density
@@ -159,12 +162,12 @@ def build():
     composition_feature = add_accents(glyphs,metrics,cmap,paints)
     fb.setupGlyphOrder(list(glyphs));fb.setupCharacterMap(cmap);fb.setupGlyf(glyphs)
     fb.setupHorizontalMetrics(metrics);fb.setupHorizontalHeader(ascent=900,descent=-155)
-    fb.setupNameTable({"familyName":"Mara Voss Distressed","styleName":"Regular","uniqueFontIdentifier":f"MaraVossDistressed-Regular-{VERSION}",
-                       "fullName":"Mara Voss Distressed Regular","psName":"MaraVossDistressed-Regular","version":f"Version {VERSION}",
+    fb.setupNameTable({"familyName":family_name,"styleName":"Regular","uniqueFontIdentifier":f"{ps_name}-{version}",
+                       "fullName":family_name+" Regular","psName":ps_name,"version":f"Version {version}",
                        "licenseDescription":"CC0 1.0 Universal",
                        "licenseInfoURL":"https://creativecommons.org/publicdomain/zero/1.0/"})
-    fb.setupOS2(sTypoAscender=900,sTypoDescender=-155,usWinAscent=1030,usWinDescent=155,sCapHeight=720,sxHeight=530)
-    fb.font["head"].fontRevision = float(VERSION)
+    fb.setupOS2(sTypoAscender=900,sTypoDescender=-155,usWinAscent=1030,usWinDescent=155,sCapHeight=720,sxHeight=glyphs["x"].yMax if text_cut else 530)
+    fb.font["head"].fontRevision = float(version)
     fb.font["COLR"]=buildCOLR(paints,version=1,glyphMap=fb.font.getReverseGlyphMap())
     fb.font["CPAL"]=buildCPAL([[(0.,0.,0.,1.)]])
     fb.setupPost()
@@ -172,9 +175,12 @@ def build():
     # Keep the conspicuous diagonal pairs from opening up at headline sizes.
     pairs = {"AV":-54,"VA":-52,"WA":-44,"TA":-52,"AT":-38,"AY":-46,"Vo":-43,"To":-48,"Ma":-8,"ra":-4,"vo":-12}
     addOpenTypeFeaturesFromString(fb.font,composition_feature+" feature kern { "+" ".join(f"pos {k[0]} {k[1]} {v};" for k,v in pairs.items())+" } kern; feature calt { sub a r a' by a.alt; sub s s' by s.alt; } calt;")
-    fb.save(OUT/"MaraVossDistressed-Regular.ttf")
+    fb.save(output / (ps_name+".ttf"))
     fb.font.flavor = "woff2"
-    fb.save(OUT/"MaraVossDistressed-Regular.woff2")
+    fb.save(output / (ps_name+".woff2"))
 
 if __name__ == "__main__":
-    build()
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--text", action="store_true", help="build the small-size text cut")
+    build(text_cut=parser.parse_args().text)
