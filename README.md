@@ -22,6 +22,8 @@ A cut for small labels. Its capitals echo the arched shoulders of the original M
 
 [View the capital alphabet](mara-voss-distressed-text/MaraVossDistressedText-capitals.png) · [Compare the M and V outlines with v0.92](mara-voss-distressed-text/MaraVossDistressedText-MV-v0.93.png)
 
+[See Lorem ipsum at 9, 12, 18, and 24 pt](mara-voss-distressed-text/MaraVossDistressedText-Lorem-ipsum-v0.93.png).
+
 To rebuild a font, install the dependencies with `python -m pip install fonttools brotli pillow`, then run the command for its family.
 
 | Family | Build command |
