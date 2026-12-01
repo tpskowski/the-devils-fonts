@@ -63,9 +63,8 @@ def sharpen_ink_edge(image):
     return Image.composite(ink,crisp,inner)
 
 
-def impression(name,paths,small):
-    key=name if name in source() else name.lower()
-    if key in source():
+def impression(name,paths,small,key):
+    if key is not None:
         im=source()[key][1]
         # Preserve the actual relative proportions and the oversize initial M.
         height = {"M":850,"V":662}.get(name,530 if small else 730)

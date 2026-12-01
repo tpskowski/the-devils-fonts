@@ -87,6 +87,7 @@ class Contours(BasePen):
 
 def build(text_cut=False):
     from impression import BANDS, impression, trace, source, text_wear
+    from text_capitals import CAPITALS
     from fontTools.colorLib.builder import buildCOLR, buildCPAL
     from fontTools.ttLib.tables.otTables import PaintFormat
     family_name = "Mara Voss Distressed Text" if text_cut else "Mara Voss Distressed"
@@ -99,14 +100,17 @@ def build(text_cut=False):
     space = TTGlyphPen(None).glyph()
     glyphs, metrics, cmap = {".notdef":space,"space":space},{".notdef":(500,0),"space":(240,0)},{32:"space"}
     forms = {**FORMS,**MARKS,**{k.lower():v for k,v in FORMS.items()}, "a.alt":FORMS["A"], "s.alt":FORMS["S"]}
+    capitals = CAPITALS if text_cut else {}
+    forms.update({letter: path for letter, (advance, path) in capitals.items()})
     for c,path in forms.items():
         name = agl.UV2AGL.get(ord(c),"uni%04X"%ord(c)) if len(c)==1 else c
         outlines=Contours()
         parse_path(path,outlines)
         # For these drawn letters every ink band follows one Bezier outline.
         # V is sampled from the title; lowercase v uses the drawn V outline.
-        sampled_edge = c in source() or c.lower() in source()
-        im,scale=impression(c,outlines.paths,c.islower())
+        reference = c if c in source() else c.lower()
+        sampled_edge = c not in capitals and reference in source()
+        im,scale=impression(c,outlines.paths,c.islower(),reference if sampled_edge else None)
         # Punctuation keeps its original position on the common baseline.
         top=min(y for ring in outlines.paths for x,y in ring)
         baseline=im.height*scale-15 if c not in MARKS else (103-top)*scale
@@ -116,6 +120,10 @@ def build(text_cut=False):
         width = 1.045 if small else 1.0
         bearing = (13 if c[0] in "avwty" else 21) if small else 0
         advance=round(im.width*scale*width)+34+2*bearing
+        if c in capitals:
+            # Fit both the silhouette and its ink chips to the existing advance.
+            advance = capitals[c][0]
+            width = (advance - 34) / (im.width * scale)
 
         if sampled_edge:
             from PIL import ImageFilter, ImageChops
@@ -140,6 +148,9 @@ def build(text_cut=False):
             if small and g.numberOfContours:
                 for i,(x,y) in enumerate(g.coordinates):
                     g.coordinates[i] = (round(x*width)+bearing,round(y*small_cap_stretch))
+            elif c in capitals:
+                for i,(x,y) in enumerate(g.coordinates):
+                    g.coordinates[i] = (round(19 + (x-19)*width), y)
             glyphs[key]=g
             metrics[key]=(advance,min(g.coordinates)[0] if g.numberOfContours else 0)
         damage_image = wear if sampled_edge else im
